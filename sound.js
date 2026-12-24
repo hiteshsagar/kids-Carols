@@ -20,19 +20,25 @@ async function openMic(){if(!navigator.mediaDevices)throw Error('none');try{if(n
   if(rec){const now=ac.currentTime-x.length/ac.sampleRate;if(now>=rec.from&&now<rec.to){if(rec.t0==null)rec.t0=now;for(const v of x){rec.sum+=v;rec.n++;rec.ph+=RATE/ac.sampleRate;if(rec.ph>=1){rec.ph-=1;rec.data.push(rec.sum/rec.n);rec.sum=0;rec.n=0}}}}};
  st.getAudioTracks()[0].onended=()=>{mic=null}}
 const record=(from,to)=>{rec=mic?{from,to,t0:null,sum:0,n:0,ph:0,data:[]}:null};
-// Recording is late by the time sound takes to leave the speaker and come back in.
-function finishRec(songStart){const r=rec;rec=null;if(!r||!r.data.length)return null;const lag=(ac.outputLatency||ac.baseLatency||.03)+.05;return{off:r.t0-songStart-lag,pcm:Float32Array.from(r.data)}}
+function finishRec(s,t0,gate){const r=rec;if(!r||!r.data.length){rec=null;return null}const off=recOff(t0),q=score(s,follow(s,r.data,off,r.track||[],gate));rec=null;return{off:off-q.lag,pcm:Float32Array.from(r.data),v:q.v}}
 const pitch=()=>mic?pitchOf(mic.buf,ac.sampleRate):null;
 function pitchOf(b,sr){const lo=Math.floor(sr/1000),hi=Math.ceil(sr/110),W=b.length-hi,c=[];let max=0;
  for(let l=lo;l<=hi;l++){let a=0,e=0;for(let i=0;i<W;i+=2){a+=b[i]*b[i+l];e+=b[i]*b[i]+b[i+l]*b[i+l]}c[l]=2*a/(e||1);if(c[l]>max)max=c[l]}
  if(max<.6)return null;let l=lo+1;while(l<hi&&!(c[l]>.9*max&&c[l]>=c[l-1]&&c[l]>=c[l+1]))l++;const p=c[l-1],q=c[l],r=c[l+1]??q,k=p-2*q+r;return 69+12*Math.log2(sr/(l+(k?(p-r)/(2*k):0))/440)}
-// score the finished recording, so a slow phone gets the same mark as a fast one
-function judge(s,t,gate){const got=[],W=640;let total=0;for(let at=.03;at<s.len;at+=.08){const n=s.notes.find(n=>at>=n.at&&at<n.at+n.d),i=Math.floor((at-t.off)*RATE);if(!n||at+W/RATE>n.at+n.d+.02)continue;total++;if(i<0||i+W>t.pcm.length)continue;const b=t.pcm.subarray(i,i+W);let r=0;for(const v of b)r+=v*v;if(Math.sqrt(r/W)<gate)continue;const p=pitchOf(b,RATE);if(p!=null)got.push([p,n.m])}return grade(got,total)}
+// ---- scoring. The voice is followed as it is recorded, so the live score and the final score are the same sum.
+const HOP=.08,WIN=640,noteAt=(s,t)=>s.notes.find(n=>t>=n.at&&t<n.at+n.d);
+function follow(s,data,off,track,gate){for(let at=.03+track.length*HOP;at<s.len+.25;at+=HOP){const i=Math.floor((at-off)*RATE);if(i+WIN>data.length)break;let p=null;if(i>=0){const w=Float32Array.from(data.slice(i,i+WIN));let r=0;for(const v of w)r+=v*v;if(Math.sqrt(r/WIN)>=gate)p=pitchOf(w,RATE)}track.push([at,p])}return track}
+// Try a few delays (every phone hears itself late by a different amount) and any key or octave; keep the best fit.
+function fit(s,track){let best={hit:0,lag:0,got:0,total:0};for(const lag of[0,.08,.16,.24]){const g=[];let total=0;for(const[t,p]of track){const n=noteAt(s,t-lag);if(!n)continue;total++;if(p!=null)g.push(wrap(p-n.m))}if(!g.length)continue;for(let k=-6;k<6;k+=.5){const hit=g.filter(d=>Math.abs(wrap(d-k))<1.4).length/g.length;if(hit>best.hit+.01||!best.total)best={hit,lag,got:g.length,total}}}return best}
+// what droning one note would earn on this song: that is worth few tune marks
+function drone(s){if(s.drone==null){const t=[];for(let at=.03;at<s.len;at+=HOP)t.push([at,60]);s.drone=fit(s,t).hit}return s.drone}
+// 30% for singing out, 70% for following the tune
+function score(s,track){const f=fit(s,track);if(!f.got)return{v:0,lag:0};const d=drone(s)*.8,tune=Math.max(0,Math.min(1,(f.hit-d)/(1-d)*1.2));return{v:Math.min(100,Math.round(Math.min(1,f.got/f.total*1.4)*(30+70*tune**.6))),lag:f.lag}}
+const judge=(s,t,gate)=>score(s,follow(s,t.pcm,t.off,[],gate)).v,recOff=t0=>rec.t0-t0-(ac.outputLatency||ac.baseLatency||.03)-.05;
+function liveScore(s,t0,gate){if(!rec||rec.t0==null)return null;rec.track=follow(s,rec.data,recOff(t0),rec.track||[],gate);return rec.track.length<12?null:score(s,rec.track).v}
+// how one line went, 0 to 1, or null if nothing was sung
+function lineScore(s,li){if(!rec||!rec.track)return null;const T=rec.track,f=fit(s,T),L=s.lines[li],x=T.filter(([t])=>{const n=noteAt(s,t-f.lag);return n&&n.line==li});const g=x.filter(q=>q[1]!=null);return g.length<x.length*.25||!x.length?null:fit(s,x).hit*Math.min(1,g.length/x.length*1.4)}
 const wrap=x=>((x%12)+18)%12-6;
-// 30% for singing out, 70% for following the tune in any key or octave. One droned note earns no tune marks.
-function grade(got,total){if(!got.length||!total)return 0;const near=(f,k)=>got.filter(g=>Math.abs(wrap(f(g)-k))<1.4).length/got.length;let hit=0,flat=0;
- for(let k=-6;k<6;k+=.5){hit=Math.max(hit,near(g=>g[0]-g[1],k));flat=Math.max(flat,near(g=>g[1],k))}
- const tune=Math.max(0,Math.min(1,(hit-flat)/(1-flat||1)*1.25));return Math.min(100,Math.round(Math.min(1,got.length/total*1.4)*(30+70*tune**.6)))}
 // IMA ADPCM: 4 bits a sample, so a 25 second take is about 150 KB.
 const IDX=[-1,-1,-1,-1,2,4,6,8],ST=[7];while(ST.length<89)ST.push(Math.min(32767,Math.floor(ST[ST.length-1]*1.1)+1));
 function step(s,n){let q=ST[s.i],d=q>>3;if(n&4)d+=q;if(n&2)d+=q>>1;if(n&1)d+=q>>2;s.v=Math.max(-32768,Math.min(32767,s.v+(n&8?-d:d)));s.i=Math.max(0,Math.min(88,s.i+IDX[n&7]))}
@@ -44,6 +50,6 @@ function playChoir(s,takes,t0){backing(s,t0,.55);takes.forEach((t,i)=>{let r=0;f
  const n=ac.createBufferSource(),g=ac.createGain(),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=140;n.buffer=b;g.gain.value=Math.min(8,.16/r)/Math.sqrt(takes.length);n.connect(hp).connect(g);let end=g;
  if(ac.createStereoPanner){end=ac.createStereoPanner();end.pan.value=takes.length>1?(i/(takes.length-1)-.5)*1.2:0;g.connect(end)}end.connect(out);end.connect(wet);const w=t0+t.off;n.start(Math.max(0,w),Math.max(0,-w));choirNodes.push(n)})}
 const loud=(t,at)=>{const i=Math.floor((at-t.off)*RATE);let m=0;for(let k=0;k<300;k+=10)m=Math.max(m,Math.abs(t.pcm[i+k]||0));return m};
-return{init,openMic,backing,countIn,stop,record,finishRec,pitch,judge,grade,wrap,pack,unpack,playChoir,loud,noise,
+return{init,openMic,backing,countIn,stop,record,finishRec,pitch,judge,liveScore,lineScore,wrap,pack,unpack,playChoir,loud,noise,
  chime:(...m)=>ac&&m.forEach((x,i)=>bell(x,ac.currentTime+i*.09,.3,.1)),now:()=>ac?ac.currentTime:0,wake:()=>ac&&ac.state!='running'&&ac.resume(),get mic(){return mic}}})();
 if(typeof module!='undefined')module.exports=Sound;

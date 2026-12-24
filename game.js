@@ -28,12 +28,12 @@ $('invite').onclick=async()=>{const url=location.href;try{if(navigator.share)ret
 // ---- friends
 const send=d=>Net.send(d),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n,vec=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite)&&a.some(x=>x);
 const rd=v=>v.toArray().map(x=>+x.toFixed(4));
-function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
+function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,l:song&&!song.over?song.live??null:null,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
 let tick5=0;setInterval(()=>{if(Object.keys(friends).length||++tick5%5==0)presence()},180);
 addEventListener('pagehide',()=>send({t:'bye'}));
 function hear(d){const f=friends[d.id];
  if(d.t=='p'){if(!int(d.k,6)||!int(d.c,6)||!int(d.a,8)||!vec(d.p)||!vec(d.f))return;let o=f;if(!o){if(Object.keys(friends).length>=11)return;o=friends[d.id]={m:W.critter(d.k,d.c),pos:V(...d.p).normalize(),fwd:V(...d.f),k:d.k,c:d.c,a:d.a,j:0,hit:0,level:0};o.m.id=R0(99);o.m.add(W.tag(name(o),W.COATS[d.c]));hint(name(o)+' is here!');Sound.chime(72,76,79);W.burst(o.pos.clone().multiplyScalar(R+1),W.COATS[d.c]);awakeNews()}
-  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
+  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,lv:Number.isFinite(d.l)?Math.max(0,Math.min(100,Math.round(d.l))):null,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
  if(d.t=='hi')awakeNews();
  if(d.t=='awake'&&Array.isArray(d.h))d.h.slice(0,5).forEach((v,i)=>v&&wake(i));
  if(d.t=='sleep')sleep();
@@ -51,24 +51,31 @@ function sleep(){houses.forEach((h,i)=>{h.awake=0;h.wake=0;$('houses').children[
 function callSong(h){const sid=Net.id+Date.now().toString(36);send({t:'start',h,sid});startSong(h,sid,'')}
 function startSong(h,sid,by){Sound.stop();Sound.wake();const s=SONGS[h],t0=Sound.now()+4.2;song={h,sid,s,t0,scores:{},chunks:{},got:[],total:0,floor:0,hits:new Set(),line:-1,lastP:0,pitch:null};mode='sing';auto=null;want=null;
  Sound.countIn(s,t0);Sound.backing(s,t0);Sound.record(t0-.2,t0+s.len+.6);if(by)hint(by+' started a carol. Sing!');
- show(el('div',{className:'row',style:'justify-content:space-between'},el('b',{textContent:s.title}),el('b',{id:'count'})),el('div',{id:'words'}),el('div',{id:'next'}),el('canvas',{id:'lane'}))}
+ show(el('div',{className:'row',style:'justify-content:space-between'},el('b',{textContent:s.title}),el('b',{id:'count'})),el('div',{id:'cheer'}),el('div',{id:'words'}),el('div',{id:'next'}),el('canvas',{id:'lane'}),el('div',{id:'live'}))}
 function singers(){return Object.values(friends).filter(f=>f.sid==song.sid)}
 function doSing(dt){const S=song,s=S.s,t=Sound.now()-S.t0,h=houses[S.h];
  if(t<0){// how loud is the music through this phone's own speaker? ignore anything below that when scoring
-  if(t<-1&&Sound.mic)S.floor=Math.max(S.floor,Sound.mic.level);$('count').textContent=Math.ceil(-t/.75)<=4?Math.max(1,Math.ceil(-t/.75)):'Ready?'}else $('count').textContent='';
+  if(t<-1&&Sound.mic)S.floor=Math.max(S.floor,Sound.mic.level);$('count').textContent=Math.ceil(-t/.75)<=4?Math.max(1,Math.ceil(-t/.75)):'Ready?'}
  const li=Math.max(0,s.lines.findLastIndex?s.lines.findLastIndex(l=>t>=l.start-.25):s.lines.reduce((a,l,i)=>t>=l.start-.25?i:a,0)),L=s.lines[li];
  if(li!=S.line){S.line=li;$('words').replaceChildren(...L.syl.filter(x=>x.t!='_').map(x=>el('span',{textContent:x.t+(x.end?' ':'')})));$('next').textContent=s.lines[li+1]?s.lines[li+1].syl.filter(x=>x.t!='_').map(x=>x.t+(x.end?' ':'')).join(''):''}
+ liveScores(t,li);
  let w=-1;L.ns.forEach((n,i)=>{if(L.syl[i].t!='_')n.w=++w;else n.w=w});const cur=L.ns.filter(n=>t>=n.at).pop();[...$('words').children].forEach((e,i)=>e.className=cur?i<cur.w?'past':i==cur.w?'now':'':'');
  const gate=S.gate=Math.max(.008,Math.min(.03,S.floor*1.5));
  if(Sound.mic&&t>0&&t<s.len&&t-S.lastP>.07){S.lastP=t;const lag=.09,n=s.notes.find(n=>t-lag>=n.at&&t-lag<n.at+n.d);S.pitch=null;if(n){S.total++;const p=Sound.mic.level>gate?Sound.pitch():null;if(p!=null){S.got.push([p,n.m]);S.pitch=n.m+Sound.wrap(p-n.m);if(Math.abs(p-n.m-12*Math.round((p-n.m)/12))<1.7){if(!S.hits.has(n)&&Math.random()<.7)W.puff('note',me.position.clone().addScaledVector(pos,2.1),pos.clone().multiplyScalar(1.3),W.COATS[coat],.5,1.6);S.hits.add(n)}}}}
  singers().forEach(f=>{if(f.level>.25&&Math.random()<dt*2.5)W.puff(Math.random()<.5?'note':'notes',f.m.position.clone().addScaledVector(f.pos,2.1),f.pos.clone().multiplyScalar(1.3),W.COATS[f.c],.5,1.6)});
  h.wake=Math.max(0,Math.min(.95,t/s.len));lane(t);
  if(t>s.len+.7)endSong()}
+// everyone's percentage while they sing, and a cheer after each line
+function liveScores(t,li){const S=song;if(Sound.now()-(S.lv||0)<.25)return;S.lv=Sound.now();if(t>0&&Sound.mic)S.live=Sound.liveScore(S.s,S.t0,S.gate);
+ const all=[{e:E[kind],n:'You',v:S.live,mic:!!Sound.mic,me:1},...singers().map(f=>({e:E[f.k],n:ADJ[f.a],v:f.lv,mic:f.lv!=null}))],g=all.filter(x=>x.v!=null);
+ const box=$('live');while(box.children.length>all.length)box.lastChild.remove();all.forEach((x,i)=>{let c=box.children[i];if(!c)box.append(c=el('div',{className:'lv'},el('span'),el('b'),el('i')));c.children[0].textContent=x.e+' '+x.n;const to=x.v,was=c.val;c.val=to==null?null:was==null?to:Math.round(was+(to-was)*.6+Math.sign(to-was)*.4);c.children[1].textContent=c.val==null?(x.me&&!x.mic?'no mic':'…'):c.val+'%';c.children[2].style.width=(c.val||0)+'%'});
+ if(t>0)$('count').textContent=g.length?`Choir ${Math.round(g.reduce((a,x)=>a+x.v,0)/g.length)}%`:'';
+ const L=S.s.lines,d=S.cheered||0;if(Sound.mic&&d<L.length&&t>(L[d+1]?L[d+1].start:S.s.len)+.3){S.cheered=d+1;const q=Sound.lineScore(S.s,d),c=$('cheer');c.textContent=q==null?'Sing out!':q>.85?'Perfect!':q>.65?'Beautiful!':q>.45?'Lovely!':'Keep going!';c.className='';void c.offsetWidth;c.className='pop';if(q>.65)W.burst(me.position.clone().addScaledVector(pos,2.4),0xffd25e,12,2.5)}}
 function lane(t){const c=$('lane');if(!c)return;const r=Math.min(2,devicePixelRatio),w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*r)){c.width=w*r;c.height=h*r}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);const S=song,ms=S.s.notes.map(n=>n.m),lo=Math.min(...ms)-3,hi=Math.max(...ms)+3,X=a=>w*.24+(a-t)*w*.2,Y=m=>h-(Math.max(lo,Math.min(hi,m))-lo)/(hi-lo)*h;
  x.fillStyle='#ffffff18';x.fillRect(w*.24-1.5,0,3,h);S.s.notes.forEach(n=>{const a=X(n.at),b=X(n.at+n.d)-4;if(b<0||a>w)return;const on=t>=n.at&&t<n.at+n.d;x.fillStyle=S.hits.has(n)?'#ffd25e':on?'#fff':'#8f86d8';x.beginPath();const y=Y(n.m),q=on?8:6;x.moveTo(a+q,y-q);x.arcTo(b,y-q,b,y+q,q);x.arcTo(b,y+q,a,y+q,q);x.arcTo(a,y+q,a,y-q,q);x.arcTo(a,y-q,b,y-q,q);x.fill()});
  x.font='26px sans-serif';x.textAlign='center';x.textBaseline='middle';singers().forEach(f=>{if(f.q!=null){x.globalAlpha=.6;x.fillText(E[f.k],w*.1,Y(f.q))}});x.globalAlpha=1;S.y=S.y==null?h/2:S.y+((S.pitch!=null?Y(S.pitch):h/2)-S.y)*.3;x.globalAlpha=S.pitch!=null?1:.55;x.fillText(E[kind],w*.24,S.y);x.globalAlpha=1}
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function endSong(){const S=song;S.over=true;mode='wait';S.team=singers().map(f=>Object.entries(friends).find(e=>e[1]==f)[0]);const r=Sound.finishRec(S.t0),v=Sound.mic?(r?Sound.judge(S.s,r,S.gate):0):null;S.mine=v>0?r:null;
+async function endSong(){const S=song;S.over=true;mode='wait';S.team=singers().map(f=>Object.entries(friends).find(e=>e[1]==f)[0]);const r=Sound.finishRec(S.s,S.t0,S.gate),v=Sound.mic?(r?r.v:0):null;S.mine=v>0?r:null;
  S.scores[Net.id]={who:self(),v,me:true};wake(S.h,true);awakeNews();houses[S.h].sing=0;show(el('h2',{textContent:'It’s waking up!'}),el('p',{textContent:'Gathering everyone’s voices…'}));
  const data=S.mine?b64(Sound.pack(r.pcm)):'',N=24000,parts=Math.ceil(data.length/N),meta={t:'score',sid:S.sid,v,parts,off:r?+r.off.toFixed(3):0};send({...meta});
  for(let i=0;i<parts;i++){send({t:'take',sid:S.sid,i,b:data.slice(i*N,i*N+N)});await new Promise(r=>setTimeout(r,60))}send({...meta});
@@ -122,14 +129,15 @@ let last=0;function loop(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms
   if(b.by!=Net.id&&p.angleTo(pos)*R<.6&&mode=='walk'){boom=true;hit=.6;hint('Splat!',900)}for(const[id,f]of Object.entries(friends))if(id!=b.by&&p.angleTo(f.pos)*R<.6){boom=true;f.hit=.6}
   if(boom){W.burst(b.m.position.clone(),0xffffff,14,2.2);Sound.noise(.15,700,.3);W.scene.remove(b.m);balls.splice(i,1)}}
  if(party){if(Math.random()<dt*2.2)W.burst(pos.clone().multiplyScalar(R+5+Math.random()*3).addScaledVector(camF,5).addScaledVector(camF.clone().cross(pos),(Math.random()-.5)*8),W.COATS[R0(6)],26,4)}
- if(mode=='walk'){near=houses.findIndex(h=>pos.angleTo(h.spot)*R<1.5);const k=near<0?'':near+'-'+houses[near].awake+'-'+party;if(k!=openPanel){openPanel=k;if(near<0)show();else{const h=near,s=SONGS[h],nap=!houses[h].awake;show(el('h2',{textContent:nap?`${s.house} House is fast asleep`:`${s.house} House is wide awake`}),el('p',{textContent:s.title}),el('button',{className:'go',id:'sing',textContent:nap?'Sing to wake it up':'Sing together',onclick:()=>callSong(h)}),...(party?[el('button',{className:'soft',style:'width:100%',textContent:'Put the houses back to sleep',onclick:()=>{send({t:'sleep'});sleep()}})]:[]))}}}
- if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';const lift=panel.offsetHeight?panel.offsetHeight+24:22;for(const i of['stick','acts']){$(i).classList.toggle('hide',mode!='walk');$(i).style.bottom=`calc(env(safe-area-inset-bottom) + ${lift}px)`}}
+ if(mode=='walk'){if(near<0||pos.angleTo(houses[near].spot)*R>2.3)near=houses.findIndex(h=>pos.angleTo(h.spot)*R<1.6);const k=near<0?'':near+'-'+houses[near].awake+'-'+party;if(k!=openPanel){openPanel=k;if(near<0)show();else{const h=near,s=SONGS[h],nap=!houses[h].awake;show(el('h2',{textContent:nap?`${s.house} House is fast asleep`:`${s.house} House is wide awake`}),el('p',{textContent:s.title}),el('button',{className:'go',id:'sing',textContent:nap?'Sing to wake it up':'Sing together',onclick:()=>callSong(h)}),...(party?[el('button',{className:'soft',style:'width:100%',textContent:'Put the houses back to sleep',onclick:()=>{send({t:'sleep'});sleep()}})]:[]))}}}
+ if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';for(const i of['stick','acts'])$(i).classList.toggle('hide',mode!='walk');panel.classList.toggle('top',mode=='walk');if(mode!='walk'&&(sx||sy)){sx=sy=0;knob.style.transform=''}}
  // camera
  for(const m of[me,...Object.values(friends).map(f=>f.m)])m.children.forEach(c=>{if(c.isSprite)c.visible=mode=='walk'&&m!=me});
  const base=pos.clone().multiplyScalar(R),n=stage?1+singers().length:1;let w,look;
  if(mode=='lobby'){w=base.clone().addScaledVector(pos,1.9).addScaledVector(camF,-4.6).addScaledVector(camF.clone().cross(pos),Math.sin(T*.4)*.8);look=base.clone().addScaledVector(pos,1.15);fwd.copy(camF).negate()}
  else if(stage){w=base.clone().addScaledVector(pos,2.6).addScaledVector(camF,-5.6-Math.max(0,n-2)*1.1).addScaledVector(camF.clone().cross(pos),Math.sin(T*.5)*.7);look=base.clone().addScaledVector(pos,1.7)}
  else{w=base.clone().addScaledVector(pos,5.6).addScaledVector(camF,-8.2);look=base.clone().addScaledVector(pos,.9).addScaledVector(camF,2)}
+ if(mode=='walk')houses.forEach((h,i)=>{const d=dirs[i],up=w.dot(d),o=w.clone().addScaledVector(d,-up),r=o.length();if(up>0&&up<R+h.top+.6&&r<3&&r>.01)w.addScaledVector(o,(3-r)/r)});// never film from inside a house
  const e=mode=='lobby'?1:Math.min(1,dt*5);want=want||look.clone();cam.position.lerp(w,e);want.lerp(look,Math.min(1,dt*7));cam.up.lerp(pos,Math.min(1,dt*7)).normalize();cam.lookAt(want);W.tick(dt,T,pos,camF,party);requestAnimationFrame(loop)}
 lobby();requestAnimationFrame(loop);
 window.__game={get s(){return{mode,song,friends:Object.keys(friends).length,awake:houses.map(h=>h.awake),online:Net.online,got:song&&song.got.length}},goto:i=>{auto=houses[i].spot.clone()},wakeAll:()=>houses.forEach((h,i)=>i<4&&wake(i))};
