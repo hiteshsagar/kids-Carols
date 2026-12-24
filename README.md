@@ -5,8 +5,10 @@ Play: https://hiteshsagar.github.io/kids-Carols/
 
 - `songs.js` words, tunes and chords (traditional carols only)
 - `sound.js` backing music, microphone, scoring, recorded choir
-- `net.js` encrypted multiplayer through public MQTT relays; the code after `#` in the link is the key
+- `net.js` encrypted multiplayer, by public MQTT relays and direct links (PeerJS) at once; the code after `#` in the link is the key
 - `world.js` planet, houses, whale, characters
 - `game.js` walking, snowballs, singing rounds, screens
+
+- `check.html` tests what works on this phone and network
 
 No build step. Everyone who has the full link can join that planet. Voices are sent only to those players and are not saved.
