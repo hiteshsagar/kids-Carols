@@ -28,12 +28,12 @@ $('invite').onclick=async()=>{const url=location.href;try{if(navigator.share)ret
 // ---- friends
 const send=d=>Net.send(d),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n,vec=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite)&&a.some(x=>x);
 const rd=v=>v.toArray().map(x=>+x.toFixed(4));
-function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,g:fun.gid,w:+fun.seated(),l:song&&!song.over?song.live??null:null,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
+function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,g:fun.gid,w:+fun.seated(),h:fun.spot,l:song&&!song.over?song.live??null:null,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
 let tick5=0;setInterval(()=>{if(Object.keys(friends).length||++tick5%5==0)presence()},180);
 addEventListener('pagehide',()=>send({t:'bye'}));
 function hear(d){const f=friends[d.id];if(playing)fun.hear(d);
  if(d.t=='p'){if(!int(d.k,6)||!int(d.c,6)||!int(d.a,8)||!vec(d.p)||!vec(d.f))return;let o=f;if(!o){if(Object.keys(friends).length>=11)return;o=friends[d.id]={m:W.critter(d.k,d.c),pos:V(...d.p).normalize(),fwd:V(...d.f),k:d.k,c:d.c,a:d.a,j:0,hit:0,level:0};o.m.id=R0(99);o.m.add(W.tag(name(o),W.COATS[d.c]));hint(name(o)+' is here!');Sound.chime(72,76,79);W.burst(o.pos.clone().multiplyScalar(R+1),W.COATS[d.c]);awakeNews()}
-  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,g:typeof d.g=='string'?d.g:0,w:!!d.w,lv:Number.isFinite(d.l)?Math.max(0,Math.min(100,Math.round(d.l))):null,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
+  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,g:typeof d.g=='string'?d.g:0,w:!!d.w,h:int(d.h,W.spots.length)?d.h:-1,lv:Number.isFinite(d.l)?Math.max(0,Math.min(100,Math.round(d.l))):null,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
  if(d.t=='hi')awakeNews();
  if(d.t=='awake'&&Array.isArray(d.h))d.h.slice(0,5).forEach((v,i)=>v&&wake(i));
  if(d.t=='sleep'&&!fun.busy)sleep();
@@ -111,16 +111,19 @@ addEventListener('pointerdown',()=>Sound.wake());document.addEventListener('visi
 function turnBy(ax,a){pos.applyAxisAngle(ax,a).normalize();fwd.applyAxisAngle(ax,a);camF.applyAxisAngle(ax,a)}
 const flat=(v,n)=>v.addScaledVector(n,-v.dot(n)).normalize();
 function step(dt){let x=sx+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),y=sy+(keys.arrowup||keys.w?1:0)-(keys.arrowdown||keys.s?1:0);if(x||y)auto=null;const l=Math.min(1,Math.hypot(x,y));let dir=null,sp=0;
- if(l>.12){dir=camF.clone().multiplyScalar(y).addScaledVector(camF.clone().cross(pos),x).normalize();sp=4.4*l}else if(auto){const a=pos.angleTo(auto);if(a<.025)auto=null;else{dir=flat(auto.clone(),pos);sp=Math.min(5.2,a*R*4+.6)}}
+ if(l>.12){dir=camF.clone().multiplyScalar(y).addScaledVector(camF.clone().cross(pos),x).normalize();sp=5.6*l}else if(auto){const a=pos.angleTo(auto);if(a<.025)auto=null;else{dir=flat(auto.clone(),pos);sp=Math.min(6.4,a*R*4+.6)}}
  walking=!!dir;if(dir){const before=pos.clone();fwd.lerp(dir,Math.min(1,dt*11));flat(fwd,pos);turnBy(pos.clone().cross(dir).normalize(),sp*dt/R);
   for(const s of solids){const a=pos.angleTo(s.n)*R;if(a<s.r+.32){const ax=s.n.clone().cross(pos).normalize();pos.applyAxisAngle(ax,(s.r+.32-a)/R).normalize();if(auto){const side=pos.clone().cross(flat(s.n.clone(),pos)),k=side.dot(dir)<0?-1:1;turnBy(pos.clone().cross(side.multiplyScalar(k)).normalize(),sp*dt/R)}}}
   if(auto&&before.angleTo(pos)*R<sp*dt*.15&&(auto.stuck=(auto.stuck||0)+1)>25)auto=null;const c=camF.dot(fwd);camF.lerp(fwd,dt*(c<-.5?.15:1.5));if(Math.random()<dt*7&&!jump)W.puff('dot',pos.clone().multiplyScalar(R+.1),pos.clone().multiplyScalar(.5),0xffffff,.3,.5);if((T*3.5|0)!=((T-dt)*3.5|0)&&!jump)Sound.noise(.06,2600,.035)}
  flat(fwd,pos);if(!l&&!auto&&near>=0){const d=flat(dirs[near].clone(),pos);if(camF.dot(d)<-.98)camF.addScaledVector(d.clone().cross(pos),.1);camF.lerp(d,Math.min(1,dt*2.2));if(!walking)fwd.lerp(d,Math.min(1,dt*3));flat(fwd,pos)}flat(camF,pos)}
+// a gold arrow in the snow points to the nearest sleepy house
+const arrow=new W.T3.Group();W.scene.add(arrow);{const a=W.add('cone',W.glow(0xffd25e),0,.12,0,arrow,.3,.7,.08,false);a.rotation.x=1.57}
+function guide(){let b=-1,d=99;houses.forEach((h,i)=>{const x=pos.angleTo(h.spot)*R;if(!h.awake&&x<d){d=x;b=i}});arrow.visible=mode=='walk'&&!fun.busy&&!modal&&b>=0&&d>5;if(!arrow.visible)return;const to=flat(houses[b].spot.clone(),pos),p=pos.clone().multiplyScalar(R).addScaledVector(to,1.7+Math.sin(T*5)*.15).normalize();W.frame(arrow,p,to)}
 // ---- everything, every frame
 function line(all,i,h){const n=all.length,gap=n>5?.78:1.12,sp=houses[h].spot,to=flat(dirs[h].clone(),sp),right=to.clone().cross(sp);return{p:sp.clone().multiplyScalar(R).addScaledVector(right,(i-(n-1)/2)*gap).normalize(),to,n}}
 let last=0;function loop(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;T+=dt;cd-=dt;hit=Math.max(0,hit-dt);const stage=['sing','wait','listen','result'].includes(mode);fun.tick(dt,T);
  const raw=Sound.mic?Math.min(1,Math.max(0,Sound.mic.level-.008)*14):0;level+=(raw-level)*Math.min(1,dt*14);
- if(mode=='walk')step(dt);else walking=false;if(jump>0){jump+=jv*dt;jv-=15*dt;if(jump<=0){jump=0;Sound.noise(.07,500,.12)}}
+ if(mode=='walk')step(dt);else walking=false;if(mode=='hidden'){camF.applyAxisAngle(pos,-(sx+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0))*dt*2);flat(camF,pos)}guide(dt);$('hint').className=$('status').classList.contains('hide')?'':'low';if(me)me.visible=mode!='hidden';for(const f of Object.values(friends))if(f.h>=0)f.m.visible=false;else if(mode!='count')f.m.visible=true;if(jump>0){jump+=jv*dt;jv-=15*dt;if(jump<=0){jump=0;Sound.noise(.07,500,.12)}}
  for(const[id,f]of Object.entries(friends)){if(Date.now()-f.seen>7000){drop(id);continue}f.walk=f.pos.distanceTo(f.tp)>.006;f.pos.lerp(f.tp,Math.min(1,dt*7)).normalize();f.fwd.lerp(f.tf,Math.min(1,dt*7));f.j+=(f.tj-f.j)*Math.min(1,dt*12);f.level+=(f.tv-f.level)*Math.min(1,dt*10);f.hit=Math.max(0,f.hit-dt)}
  if(mode=='sing')doSing(dt);
  const pt=mode=='listen'?(Sound.now()-song.p0)*song.rate:0,talk=(id,mine)=>{const t=song.takes.find(t=>mine?t.me:t.id==id);return t?Math.min(1,Sound.loud(t,pt)*2.5):0};
@@ -133,17 +136,18 @@ let last=0;function loop(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms
   if(me&&!fun.seated()){me.at=null;grow(me,1,dt);W.frame(me,pos,fwd,jump);W.animate(me,T,{walk:walking&&!jump,level,air:jump>0,hit})}for(const f of Object.values(friends)){if(f.w)continue;f.m.at=null;grow(f.m,1,dt);W.frame(f.m,f.pos,f.fwd,f.j);W.animate(f.m,T,{walk:f.walk,level:f.level,air:f.j>.1,hit:f.hit})}}
  for(let i=balls.length;i--;){const b=balls[i];b.t+=dt;const p=b.p.clone().applyAxisAngle(b.ax,b.t*9/R);b.m.position.copy(p).multiplyScalar(R+1+b.t*2.6-b.t*b.t*4.4);let boom=b.m.position.length()<R;
   const hx=houses.findIndex((h,k)=>p.angleTo(dirs[k])*R<1.9);if(hx>=0){boom=true;houses[hx].shake=.6;Sound.chime(55,51)}
-  if(b.by!=Net.id&&p.angleTo(pos)*R<.6&&mode=='walk'){boom=true;hit=.6;hint('Splat!',900)}for(const[id,f]of Object.entries(friends))if(id!=b.by&&p.angleTo(f.pos)*R<.6){boom=true;f.hit=.6;if(b.by==Net.id)fun.tag(id)}for(const e of fun.elves)if(p.angleTo(e.n)*R<.7){boom=true;if(b.by==Net.id)fun.tag(e.id)}
+  if(b.by!=Net.id&&p.angleTo(pos)*R<.6&&mode=='walk'){boom=true;hit=.6;hint('Splat!',900)}for(const[id,f]of Object.entries(friends))if(id!=b.by&&p.angleTo(f.pos)*R<.6){boom=true;f.hit=.6;if(b.by==Net.id)fun.tag(id)}W.spots.forEach((s,k)=>{if(!boom&&p.angleTo(s.n)*R<s.r){boom=true;s.wob=.4;if(b.by==Net.id)fun.lookIn(k)}});
   if(boom){W.burst(b.m.position.clone(),0xffffff,14,2.2);Sound.noise(.15,700,.3);W.scene.remove(b.m);balls.splice(i,1)}}
  if(party){if(Math.random()<dt*2.2)W.burst(pos.clone().multiplyScalar(R+5+Math.random()*3).addScaledVector(camF,5).addScaledVector(camF.clone().cross(pos),(Math.random()-.5)*8),W.COATS[R0(6)],26,4)}
  if(mode=='walk'&&!modal&&!fun.busy){if(near<0||pos.angleTo(houses[near].spot)*R>2.3)near=houses.findIndex(h=>pos.angleTo(h.spot)*R<1.6);const k=near<0?'':near+'-'+houses[near].awake+'-'+party;if(k!=openPanel){openPanel=k;if(near<0)show();else{const h=near,s=SONGS[h],nap=!houses[h].awake;show(el('h2',{textContent:nap?`${s.house} House is fast asleep`:`${s.house} House is wide awake`}),el('p',{textContent:s.title}),el('button',{className:'go',id:'sing',textContent:nap?'Sing to wake it up':'Sing together',onclick:()=>callSong(h)}),...(party?[el('button',{className:'soft',style:'width:100%',textContent:'Put the houses back to sleep',onclick:()=>{send({t:'sleep'});sleep()}})]:[]))}}}
- if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';for(const i of['stick','acts'])$(i).classList.toggle('hide',mode!='walk');$('games').classList.toggle('hide',fun.busy);panel.classList.toggle('top',mode=='walk');if(mode!='walk'&&(sx||sy)){sx=sy=0;knob.style.transform=''}}
+ if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';for(const i of['stick','acts'])$(i).classList.toggle('hide',mode!='walk'&&!(mode=='hidden'&&i=='stick'));$('games').classList.toggle('hide',fun.busy);panel.classList.toggle('top',mode=='walk');if(mode!='walk'&&mode!='hidden'&&(sx||sy)){sx=sy=0;knob.style.transform=''}}
  // camera
  for(const m of[me,...Object.values(friends).map(f=>f.m)])m.children.forEach(c=>{if(c.isSprite)c.visible=mode=='walk'&&m!=me&&!fun.secret});
  const base=pos.clone().multiplyScalar(R),n=stage?1+singers().length:1;let w,look;
  if(mode=='lobby'){w=base.clone().addScaledVector(pos,1.9).addScaledVector(camF,-4.6).addScaledVector(camF.clone().cross(pos),Math.sin(T*.4)*.8);look=base.clone().addScaledVector(pos,1.15);fwd.copy(camF).negate()}
  else if(fun.seated()){({w,look}=fun.camera())}
  else if(stage){w=base.clone().addScaledVector(pos,2.6).addScaledVector(camF,-5.6-Math.max(0,n-2)*1.1).addScaledVector(camF.clone().cross(pos),Math.sin(T*.5)*.7);look=base.clone().addScaledVector(pos,1.7)}
+ else if(mode=='hidden'){w=base.clone().addScaledVector(pos,4.4).addScaledVector(camF,-6.2);look=base.clone().addScaledVector(pos,1).addScaledVector(camF,2.5)}
  else{w=base.clone().addScaledVector(pos,5.6).addScaledVector(camF,-8.2);look=base.clone().addScaledVector(pos,.9).addScaledVector(camF,2)}
  if(mode=='walk')houses.forEach((h,i)=>{const d=dirs[i],up=w.dot(d),o=w.clone().addScaledVector(d,-up),r=o.length();if(up>0&&up<R+h.top+.6&&r<3&&r>.01)w.addScaledVector(o,(3-r)/r)});// never film from inside a house
  const e=mode=='lobby'?1:Math.min(1,dt*5);want=want||look.clone();cam.position.lerp(w,e);if(cam.position.length()<R+1.5)cam.position.setLength(R+1.5);want.lerp(look,Math.min(1,dt*7));cam.up.lerp(pos,Math.min(1,dt*7)).normalize();cam.lookAt(want);W.tick(dt,T,pos,camF,party);requestAnimationFrame(loop)}
