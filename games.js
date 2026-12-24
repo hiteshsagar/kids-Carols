@@ -1,7 +1,7 @@
 // Hide and seek, and the whale sleigh ride. game.js hands over its state through `g`.
 const Games=(g=>{
 const {V,R,houses,dirs,solids,whale}=W,COUNT=window.T_COUNT||20,SEEK=window.T_SEEK||150,CLUES=60,spots=W.spots,btn=document.getElementById('spot'),LEG=7.6,ROUTE=[0,1,4,3,0,2,4,1,0],FLY=LEG*(ROUTE.length-1),HI=R+8.2;
-let hs=null,ride=null,gifts=[];const now=()=>Date.now()/1000,status=document.getElementById('status');
+let hs=null,ride=null,ft=null,gifts=[];const now=()=>Date.now()/1000,status=document.getElementById('status');
 const say=t=>{status.textContent=t;status.classList.toggle('hide',!t)};
 const flat=(v,n)=>v.addScaledVector(n,-v.dot(n)).normalize();
 // ---------------------------------------------------------------- hide and seek
@@ -43,17 +43,28 @@ function tickRide(dt){const u=now()-ride.t0,{n,f}=path(u);ride.cd-=dt;ride.n=n;r
  const team=Object.values(ride.tally).reduce((a,b)=>a+b,0),c=document.getElementById('tally'),b=document.getElementById('drop');if(c)c.textContent=u<0?'Hold on tight!':`${team} present${team==1?'':'s'} delivered`;if(b){const on=over(n)>=0;b.textContent=on?'Now! Drop it!':'Drop a present';b.style.background=on?'#2fae72':'';b.style.boxShadow=on?'0 5px 0 #1f8253':''}
  if(u>FLY+1.5){const tally=ride.tally;ride=null;rings.forEach(r=>r.visible=false);g.mode='walk';g.land();Sound.stop();Sound.chime(72,76,79,84,88);const who=i=>i==Net.id?'You':g.friends[i]?g.name(g.friends[i]):'A friend';
   g.card(`${team} presents delivered!`,Object.entries(tally).sort((a,b)=>b[1]-a[1]).map(([i,k])=>`${who(i)}: ${k}`).join(' · ')||'Try dropping when the button turns green.',[['Fly again',callRide,'flyagain'],['Back to the snow',null]])}}
+// ---------------------------------------------------------------- snowball fight: friends are worth 2, running elves 1
+const FIGHT=window.T_FIGHT||75;function callFight(){const d={fid:Date.now().toString(36)+Net.id,p:g.pos.toArray().map(x=>+x.toFixed(4))};g.send({t:'fight',...d});startFight(d.fid,V(...d.p).normalize())}
+function startFight(fid,c){endHide();ft={fid,t0:now()+3,c,tally:{[Net.id]:0},elves:[0,1,2,3].map(i=>{const m=W.critter(2,i);m.scale.setScalar(.75);return{m,i,out:0,n:c.clone()}})};g.mode='walk';g.card(null);Sound.chime(72,72,79);g.hint('Snowball fight! Friends 2 points, elves 1',4000)}
+const elfPos=(e,t)=>{const a=t*(.55+e.i*.09)*(e.i%2?-1:1)+e.i*1.6,r=(3.6+e.i*1.3+Math.sin(t*.7+e.i))/R,ax=ft.c.clone().cross(Math.abs(ft.c.y)<.9?V(0,1,0):V(1,0,0)).normalize();return ft.c.clone().applyAxisAngle(ax,r).applyAxisAngle(ft.c,a).normalize()};
+function point(id,k){if(!ft)return;ft.tally[id]=(ft.tally[id]||0)+k}
+function splat(id){if(!ft||now()<ft.t0||!g.friends[id])return;point(Net.id,2);g.send({t:'pt',fid:ft.fid,k:2});Sound.chime(79,86);g.hint('Splat! You got '+g.name(g.friends[id])+' +2',1200)}
+function elfHit(b,p){if(!ft)return false;const e=ft.elves.find(e=>e.out<=0&&p.angleTo(e.n)*R<.75);if(!e)return false;e.out=2.5;if(b.by==Net.id&&now()>ft.t0){point(Net.id,1);g.send({t:'pt',fid:ft.fid,k:1});Sound.chime(76,81);g.hint('Got an elf! +1',900)}return true}
+function tickFight(dt,T){const t=now()-ft.t0;ft.elves.forEach(e=>{e.out-=dt;const n=elfPos(e,t),f=elfPos(e,t+.1).sub(n);if(e.out<=0)e.n.copy(n);W.frame(e.m,e.n,f.length()>1e-5?f:g.fwd);W.animate(e.m,T+e.i,{walk:e.out<=0,hit:e.out>1.6,air:e.out>0})});say(t<0?`Get ready… ${Math.ceil(-t)}`:`You ${ft.tally[Net.id]||0} · ${Math.ceil(FIGHT-t)}`);
+ if(t>FIGHT){const rows=Object.entries(ft.tally).sort((a,b)=>b[1]-a[1]);ft.elves.forEach(e=>W.scene.remove(e.m));ft=null;say('');Sound.chime(72,76,79,84,88);const nm=i=>i==Net.id?'You':g.friends[i]?g.name(g.friends[i]):'A friend',tie=rows[1]&&rows[1][1]==rows[0][1];g.card(tie?'It’s a tie!':nm(rows[0][0])+(rows[0][0]==Net.id?' win!':' wins!'),rows.map(([i,k])=>`${nm(i)}: ${k}`).join(' · '),[['Fight again',callFight,'refight'],['Done',null]])}}
 // ---------------------------------------------------------------- both
-function tick(dt,T){for(const s of spots)if(s.wob>0){s.wob=Math.max(0,s.wob-dt);s.b.rotation.z=Math.sin(T*28)*.13*Math.min(1,s.wob*2);s.b.scale.y=1+Math.sin(T*22)*.06*Math.min(1,s.wob*2)}if(hs)tickHide(dt,T);if(ride)tickRide(dt);
+function tick(dt,T){for(const s of spots)if(s.wob>0){s.wob=Math.max(0,s.wob-dt);s.b.rotation.z=Math.sin(T*28)*.13*Math.min(1,s.wob*2);s.b.scale.y=1+Math.sin(T*22)*.06*Math.min(1,s.wob*2)}if(hs)tickHide(dt,T);if(ft)tickFight(dt,T);if(ride)tickRide(dt);
  for(let i=gifts.length;i--;){const p=gifts[i];p.t+=dt;const h=HI-1.4-p.t*p.t*4.2,floor=R+(p.h<0?.3:houses[p.h].top-.6);p.m.position.copy(p.n).multiplyScalar(h);p.m.quaternion.setFromUnitVectors(V(0,1,0),p.n);p.m.rotateY(p.t*5);if(h<=floor){W.burst(p.m.position.clone(),p.h<0?0xffffff:0xffd25e,p.h<0?10:26,p.h<0?2:4);if(p.h>=0){houses[p.h].shake=.35;Sound.chime(79,84,91);if(ride&&ride.rid==p.rid)ride.tally[p.by]=(ride.tally[p.by]||0)+1}else Sound.noise(.12,600,.2);W.scene.remove(p.m);gifts.splice(i,1)}}
  const s=hs&&hs.phase=='count'?hs.mine?g:g.friends[hs.seeker]:null;W.pose=ride?{n:ride.n,f:ride.f,h:HI}:s?{n:s.pos,f:s.fwd,h:HI+3}:null}
 const seated=()=>g.mode=='ride'||g.mode=='count';
 function sit(m,i,T){const p=V(i%2?-.55:.55,1.12,.1-Math.floor(i/2)*.72);if(g.mode=='count'||hs)p.x=0;whale.updateMatrixWorld();m.position.copy(whale.localToWorld(p));m.quaternion.copy(whale.quaternion);W.animate(m,T+i*.3,{level:0,air:!!ride,sing:!!ride});if(!ride)m.eyes.forEach(e=>e.scale.y=.1)}
 function camera(){const n=g.mode=='ride'?ride.n:g.pos,f=g.mode=='ride'?ride.f:g.fwd,c=whale.position.clone();return g.mode=='ride'?{w:c.clone().addScaledVector(f,-13).addScaledVector(n,8.5),look:c.clone().addScaledVector(f,2).addScaledVector(n,-.6)}:{w:c.clone().addScaledVector(f,7.5).addScaledVector(n,3.6).addScaledVector(f.clone().cross(n),2.5),look:c.clone().addScaledVector(n,2.2)}}
-function hear(d){const free=g.mode=='walk'&&!ride;
+function hear(d){const free=g.mode=='walk'&&!ride&&!ft;
+ if(d.t=='fight'&&typeof d.fid=='string'&&free&&!hs&&Array.isArray(d.p)&&d.p.length==3&&d.p.every(Number.isFinite))startFight(d.fid,V(...d.p).normalize());
+ if(d.t=='pt'&&ft&&d.fid===ft.fid&&(d.k===1||d.k===2))point(d.id,d.k);
  if(d.t=='hide'&&typeof d.gid=='string'&&Number.isInteger(d.seed)&&d.seed>=0&&d.seed<1e6&&(free||g.mode=='count')&&(!hs||hs.phase=='count'&&d.gid<hs.gid))startHide(d.gid,d.seed,d.id);
  if(d.t=='look'&&hs&&d.gid===hs.gid&&Number.isInteger(d.i)&&spots[d.i]){peek(d.i);if(hs.at==d.i&&hs.phase=='seek'&&!hs.found.has(Net.id)){g.send({t:'found',gid:hs.gid,who:Net.id});found(Net.id)}}
  if(d.t=='found'&&hs&&d.gid===hs.gid&&typeof d.who=='string')found(d.who);
  if(d.t=='ride'&&typeof d.rid=='string'&&free)startRide(d.rid);
  if(d.t=='gift'&&ride&&d.rid===ride.rid&&Number.isFinite(d.u)&&d.u>-4&&d.u<FLY+2&&gifts.length<60)gift(d.u,d.id)}
-return{lookIn,climbIn,get spot(){return hs?hs.at:-1},tick,hear,callHide,callRide,tag,seated,sit,camera,get busy(){return!!(hs||ride)},get gid(){return hs?hs.gid:0},get elves(){return hs?hs.elves:[]},get secret(){return!!hs},get s(){return{hs:hs&&{phase:hs.phase,found:[...hs.found],hid:hs.hid,mine:hs.mine,at:hs.at},ride:ride&&{u:now()-ride.t0,tally:ride.tally,over:ride.n?over(ride.n):-1}}}}});
+return{callFight,splat,elfHit,lookIn,climbIn,get spot(){return hs?hs.at:-1},tick,hear,callHide,callRide,tag,seated,sit,camera,get busy(){return!!(hs||ride||ft)},get gid(){return hs?hs.gid:0},get elves(){return hs?hs.elves:[]},get secret(){return!!hs},get s(){return{ft:ft&&{t:now()-ft.t0,tally:ft.tally,elf:ft.elves[0].n.toArray()},hs:hs&&{phase:hs.phase,found:[...hs.found],hid:hs.hid,mine:hs.mine,at:hs.at},ride:ride&&{u:now()-ride.t0,tally:ride.tally,over:ride.n?over(ride.n):-1}}}}});
