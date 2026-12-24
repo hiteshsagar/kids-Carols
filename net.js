@@ -1,7 +1,7 @@
 // Friends meet through free public message relays, so no phone has to be "the host".
 // Everything is encrypted with a key made from the code in the link; relays see only scrambled bytes.
 const Net=(()=>{
-const RELAYS=window.RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const RELAYS=window.RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
 const id=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('');
 let key,topic,cl=[],n=Date.now(),onmsg=()=>{};const seen=new Map(),enc=new TextEncoder(),dec=new TextDecoder();
 async function start(code,cb){onmsg=cb;const h=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(t)));
