@@ -8,6 +8,7 @@ Play: https://hiteshsagar.github.io/kids-Carols/
 - `net.js` encrypted multiplayer, by public MQTT relays and direct links (PeerJS) at once; the code after `#` in the link is the key
 - `world.js` planet, houses, whale, characters
 - `park.js` Frosty Park: slides, trampolines, cheese climb, snow blocks, X and O, fireworks
+- `more.js` sled race, ice hockey, giant snowman, treasure hunt
 - `games.js` hide and seek, snowball fight, whale sleigh ride
 - `game.js` walking, snowballs, singing rounds, screens
 

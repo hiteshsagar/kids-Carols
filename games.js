@@ -1,6 +1,6 @@
 // Hide and seek, and the whale sleigh ride. game.js hands over its state through `g`.
 const Games=(g=>{
-const {V,R,houses,dirs,solids,whale}=W,COUNT=window.T_COUNT||20,SEEK=window.T_SEEK||150,CLUES=60,spots=W.spots,btn=document.getElementById('spot'),LEG=7.6,ROUTE=[0,1,4,3,0,2,4,1,0],FLY=LEG*(ROUTE.length-1),HI=R+8.2;
+const {V,R,houses,dirs,solids,whale}=W,COUNT=window.T_COUNT||25,SEEK=window.T_SEEK||180,CLUES=80,spots=W.spots,btn=document.getElementById('spot'),LEG=8.6,ROUTE=[0,1,4,3,0,2,4,1,0],FLY=LEG*(ROUTE.length-1),HI=R+8.2;
 let hs=null,ride=null,ft=null,gifts=[];const now=()=>Date.now()/1000,status=document.getElementById('status');
 const say=t=>{status.textContent=t;status.classList.toggle('hide',!t)};
 const flat=(v,n)=>v.addScaledVector(n,-v.dot(n)).normalize();
@@ -34,10 +34,10 @@ function path(u){const x=Math.max(0,Math.min(ROUTE.length-1.001,u/LEG)),i=Math.f
  const n=q(-.5*t+t*t-.5*t**3,1-2.5*t*t+1.5*t**3,.5*t+2*t*t-1.5*t**3,-.5*t*t+.5*t**3).normalize(),f=flat(q(-.5+2*t-1.5*t*t,-5*t+4.5*t*t,.5+4*t-4.5*t*t,-t+1.5*t*t),n);return{n,f}}
 const rings=dirs.map((d,i)=>{const m=W.add('t',W.glow(0xffd25e),0,0,0,W.scene,1.7,1.7,.4,false);m.position.copy(d).multiplyScalar(R+houses[i].top+.7);m.quaternion.setFromUnitVectors(V(0,0,1),d);m.visible=false;return m});
 function callRide(){const rid=Date.now().toString(36)+Net.id;g.send({t:'ride',rid});startRide(rid)}
-function startRide(rid){endHide();ride={rid,t0:now()+3.5,tally:{},cd:0};g.mode='ride';g.card(null);Sound.stop();let at=Sound.now()+3.5;for(const i of[1,0,2]){Sound.backing(SONGS[i],at);at+=SONGS[i].len+.3}g.hint('Hold on tight! Drop presents over the gold rings',5000);
+function startRide(rid){endHide();ride={rid,t0:now()+3.5,tally:{},cd:0};g.mode='ride';g.card(null);Sound.stop();let at=Sound.now()+3.5;for(const i of[1,0,2,3]){Sound.backing(SONGS[i],at);at+=SONGS[i].len+.3}g.hint('Hold on tight! Drop presents over the gold rings',5000);
  const b=document.createElement('button');b.className='go';b.id='drop';b.textContent='Drop a present';b.onpointerdown=drop;const c=document.createElement('h2');c.id='tally';c.style.textAlign='center';document.getElementById('panel').replaceChildren(c,b)}
 function drop(){if(!ride||ride.cd>0)return;ride.cd=.4;const u=+(now()-ride.t0).toFixed(2);g.send({t:'gift',rid:ride.rid,u});gift(u,Net.id)}
-function over(n){return dirs.findIndex(d=>d.angleTo(n)*R<3.2)}
+function over(n){return dirs.findIndex(d=>d.angleTo(n)*R<4)}
 function gift(u,by){const n=path(u).n,h=over(n),m=new W.T3.Group(),c=W.COATS[Math.floor(Math.abs(u)*10)%6];W.add(new W.T3.BoxGeometry(.8,.7,.8),W.mat(c),0,0,0,m);W.add(new W.T3.BoxGeometry(.84,.72,.2),W.mat(0xfff3c4),0,0,0,m);W.add(new W.T3.BoxGeometry(.2,.72,.84),W.mat(0xfff3c4),0,0,0,m);for(const x of[-.16,.16])W.add('t',W.mat(0xfff3c4),x,.44,0,m,.15);W.scene.add(m);gifts.push({m,n:h<0?n:n.clone().lerp(dirs[h],.6).normalize(),h,t:0,by,rid:ride.rid})}
 function tickRide(dt){const u=now()-ride.t0,{n,f}=path(u);ride.cd-=dt;ride.n=n;ride.f=f;g.pos.copy(n);g.fwd.copy(f);g.camF.copy(f);rings.forEach((r,i)=>{r.visible=true;r.scale.setScalar(1.7+(over(n)==i?.35:0)+Math.sin(now()*4)*.08)});
  const team=Object.values(ride.tally).reduce((a,b)=>a+b,0),c=document.getElementById('tally'),b=document.getElementById('drop');if(c)c.textContent=u<0?'Hold on tight!':`${team} present${team==1?'':'s'} delivered`;if(b){const on=over(n)>=0;b.textContent=on?'Now! Drop it!':'Drop a present';b.style.background=on?'#2fae72':'';b.style.boxShadow=on?'0 5px 0 #1f8253':''}
@@ -59,7 +59,7 @@ function tick(dt,T){for(const s of spots)if(s.wob>0){s.wob=Math.max(0,s.wob-dt);
 const seated=()=>g.mode=='ride'||g.mode=='count';
 function sit(m,i,T){const p=V(i%2?-.55:.55,1.12,.1-Math.floor(i/2)*.72);if(g.mode=='count'||hs)p.x=0;whale.updateMatrixWorld();m.position.copy(whale.localToWorld(p));m.quaternion.copy(whale.quaternion);W.animate(m,T+i*.3,{level:0,air:!!ride,sing:!!ride});if(!ride)m.eyes.forEach(e=>e.scale.y=.1)}
 function camera(){const n=g.mode=='ride'?ride.n:g.pos,f=g.mode=='ride'?ride.f:g.fwd,c=whale.position.clone();return g.mode=='ride'?{w:c.clone().addScaledVector(f,-13).addScaledVector(n,8.5),look:c.clone().addScaledVector(f,2).addScaledVector(n,-.6)}:{w:c.clone().addScaledVector(f,7.5).addScaledVector(n,3.6).addScaledVector(f.clone().cross(n),2.5),look:c.clone().addScaledVector(n,2.2)}}
-function hear(d){const free=g.mode=='walk'&&!ride&&!ft;
+function hear(d){const free=g.mode=='walk'&&!ride&&!ft&&!g.more.busy;g.more.hear(d,free&&!hs);
  if(d.t=='fight'&&typeof d.fid=='string'&&free&&!hs&&Array.isArray(d.p)&&d.p.length==3&&d.p.every(Number.isFinite))startFight(d.fid,V(...d.p).normalize());
  if(d.t=='pt'&&ft&&d.fid===ft.fid&&(d.k===1||d.k===2))point(d.id,d.k);
  if(d.t=='hide'&&typeof d.gid=='string'&&Number.isInteger(d.seed)&&d.seed>=0&&d.seed<1e6&&(free||g.mode=='count')&&(!hs||hs.phase=='count'&&d.gid<hs.gid))startHide(d.gid,d.seed,d.id);
@@ -67,4 +67,4 @@ function hear(d){const free=g.mode=='walk'&&!ride&&!ft;
  if(d.t=='found'&&hs&&d.gid===hs.gid&&typeof d.who=='string')found(d.who);
  if(d.t=='ride'&&typeof d.rid=='string'&&free)startRide(d.rid);
  if(d.t=='gift'&&ride&&d.rid===ride.rid&&Number.isFinite(d.u)&&d.u>-4&&d.u<FLY+2&&gifts.length<60)gift(d.u,d.id)}
-return{callFight,splat,elfHit,lookIn,climbIn,get spot(){return hs?hs.at:-1},tick,hear,callHide,callRide,tag,seated,sit,camera,get busy(){return!!(hs||ride||ft)},get gid(){return hs?hs.gid:0},get elves(){return hs?hs.elves:[]},get secret(){return!!hs},get s(){return{ft:ft&&{t:now()-ft.t0,tally:ft.tally,elf:ft.elves[0].n.toArray()},hs:hs&&{phase:hs.phase,found:[...hs.found],hid:hs.hid,mine:hs.mine,at:hs.at},ride:ride&&{u:now()-ride.t0,tally:ride.tally,over:ride.n?over(ride.n):-1}}}}});
+return{callFight,splat,elfHit,lookIn,climbIn,get spot(){return hs?hs.at:-1},tick,hear,callHide,callRide,tag,seated,sit,camera,get busy(){return!!(hs||ride||ft||g.more.busy)},get gid(){return hs?hs.gid:0},get elves(){return hs?hs.elves:[]},get secret(){return!!hs},get s(){return{ft:ft&&{t:now()-ft.t0,tally:ft.tally,elf:ft.elves[0].n.toArray()},hs:hs&&{phase:hs.phase,found:[...hs.found],hid:hs.hid,mine:hs.mine,at:hs.at},ride:ride&&{u:now()-ride.t0,tally:ride.tally,over:ride.n?over(ride.n):-1}}}}});
