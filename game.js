@@ -10,7 +10,7 @@ let kind=store.kind??R0(6),coat=store.coat??R0(6),adj=store.adj??R0(8),me=null,p
 const name=o=>ADJ[o.a]+' '+W.KINDS[o.k][0],self=()=>({k:kind,c:coat,a:adj});
 let pos=houses[0].spot.clone(),fwd,camF;{const d=dirs[0].clone().addScaledVector(pos,-dirs[0].dot(pos)).normalize();const ax=pos.clone().cross(d).normalize();pos.applyAxisAngle(ax,-.22).normalize();camF=d.addScaledVector(pos,-d.dot(pos)).normalize();fwd=camF.clone().negate()}
 let jump=0,jv=0,walking=false,hit=0,level=0,want=null,cd=0;
-let ht;function hint(t,ms=3500){$('hint').textContent=t;$('hint').style.opacity=t?1:0;clearTimeout(ht);if(t)ht=setTimeout(()=>$('hint').style.opacity=0,ms)}
+let ht;function hint(t,ms=3500){$('hint').textContent=t;$('hint').style.opacity=t?1:0;$('hint').className=$('status').classList.contains('hide')?'':'low';clearTimeout(ht);if(t)ht=setTimeout(()=>$('hint').style.opacity=0,ms)}
 SONGS.forEach(()=>$('houses').append(el('i')));
 function dress(){if(me)W.scene.remove(me);me=W.critter(kind,coat);me.id=1}
 // ---- lobby
@@ -28,18 +28,18 @@ $('invite').onclick=async()=>{const url=location.href;try{if(navigator.share)ret
 // ---- friends
 const send=d=>Net.send(d),int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n,vec=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite)&&a.some(x=>x);
 const rd=v=>v.toArray().map(x=>+x.toFixed(4));
-function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,l:song&&!song.over?song.live??null:null,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
+function presence(){if(playing)send({t:'p',...self(),p:rd(pos),f:rd(fwd),j:+jump.toFixed(2),v:+level.toFixed(2),s:song&&!song.over?song.sid:0,g:fun.gid,w:+fun.seated(),l:song&&!song.over?song.live??null:null,q:song&&song.pitch!=null?+song.pitch.toFixed(1):null})}
 let tick5=0;setInterval(()=>{if(Object.keys(friends).length||++tick5%5==0)presence()},180);
 addEventListener('pagehide',()=>send({t:'bye'}));
-function hear(d){const f=friends[d.id];
+function hear(d){const f=friends[d.id];if(playing)fun.hear(d);
  if(d.t=='p'){if(!int(d.k,6)||!int(d.c,6)||!int(d.a,8)||!vec(d.p)||!vec(d.f))return;let o=f;if(!o){if(Object.keys(friends).length>=11)return;o=friends[d.id]={m:W.critter(d.k,d.c),pos:V(...d.p).normalize(),fwd:V(...d.f),k:d.k,c:d.c,a:d.a,j:0,hit:0,level:0};o.m.id=R0(99);o.m.add(W.tag(name(o),W.COATS[d.c]));hint(name(o)+' is here!');Sound.chime(72,76,79);W.burst(o.pos.clone().multiplyScalar(R+1),W.COATS[d.c]);awakeNews()}
-  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,lv:Number.isFinite(d.l)?Math.max(0,Math.min(100,Math.round(d.l))):null,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
+  if(o.n>d.n)return;Object.assign(o,{n:d.n,tp:V(...d.p).normalize(),tf:V(...d.f),tj:Math.max(0,Math.min(3,+d.j||0)),tv:Math.max(0,Math.min(1,+d.v||0)),sid:d.s,g:typeof d.g=='string'?d.g:0,w:!!d.w,lv:Number.isFinite(d.l)?Math.max(0,Math.min(100,Math.round(d.l))):null,q:Number.isFinite(d.q)?d.q:null,seen:Date.now()})}
  if(d.t=='hi')awakeNews();
  if(d.t=='awake'&&Array.isArray(d.h))d.h.slice(0,5).forEach((v,i)=>v&&wake(i));
- if(d.t=='sleep')sleep();
+ if(d.t=='sleep'&&!fun.busy)sleep();
  if(d.t=='bye'&&f)drop(d.id);
  if(d.t=='ball'&&vec(d.p)&&vec(d.f))balls.push(ball(V(...d.p).normalize(),V(...d.f).normalize(),d.id));
- if(d.t=='start'&&int(d.h,5)&&typeof d.sid=='string'&&playing&&(!song||song.over))startSong(d.h,d.sid,f?name(f):'');
+ if(d.t=='start'&&int(d.h,5)&&typeof d.sid=='string'&&playing&&!fun.busy&&(!song||song.over))startSong(d.h,d.sid,f?name(f):'');
  if(song&&d.sid===song.sid){
   if(d.t=='score')song.scores[d.id]={who:f||{k:0,a:0,c:0},v:Number.isFinite(d.v)?Math.max(0,Math.min(100,Math.round(d.v))):null,parts:int(d.parts,60)?d.parts:0,off:Math.max(-1,Math.min(40,+d.off||0))};
   if(d.t=='take'&&int(d.i,60)&&typeof d.b=='string'&&d.b.length<30000){(song.chunks[d.id]=song.chunks[d.id]||[])[d.i]=d.b}}}
@@ -49,7 +49,7 @@ function wake(i,loud){const h=houses[i];if(h.awake)return;h.awake=1;$('houses').
 function sleep(){houses.forEach((h,i)=>{h.awake=0;h.wake=0;$('houses').children[i].style=''});party=0;hint('Shhh… the houses fell asleep again')}
 // ---- singing
 function callSong(h){const sid=Net.id+Date.now().toString(36);send({t:'start',h,sid});startSong(h,sid,'')}
-function startSong(h,sid,by){Sound.stop();Sound.wake();const s=SONGS[h],t0=Sound.now()+4.2;song={h,sid,s,t0,scores:{},chunks:{},got:[],total:0,floor:0,hits:new Set(),line:-1,lastP:0,pitch:null};mode='sing';auto=null;want=null;
+function startSong(h,sid,by){Sound.stop();Sound.wake();const s=SONGS[h],t0=Sound.now()+4.2;song={h,sid,s,t0,scores:{},chunks:{},got:[],total:0,floor:0,hits:new Set(),line:-1,lastP:0,pitch:null};mode='sing';modal=false;auto=null;want=null;
  Sound.countIn(s,t0);Sound.backing(s,t0);Sound.record(t0-.2,t0+s.len+.6);if(by)hint(by+' started a carol. Sing!');
  show(el('div',{className:'row',style:'justify-content:space-between'},el('b',{textContent:s.title}),el('b',{id:'count'})),el('div',{id:'cheer'}),el('div',{id:'words'}),el('div',{id:'next'}),el('canvas',{id:'lane'}),el('div',{id:'live'}))}
 function singers(){return Object.values(friends).filter(f=>f.sid==song.sid)}
@@ -82,16 +82,22 @@ async function endSong(){const S=song;S.over=true;mode='wait';S.team=singers().m
  const ready=id=>!friends[id]||S.scores[id]&&(S.chunks[id]||[]).filter(Boolean).length>=S.scores[id].parts;for(let i=0;i<90&&!(i>8&&S.team.every(ready));i++)await new Promise(r=>setTimeout(r,100));
  if(song!=S)return;S.takes=[];if(S.mine)S.takes.push({who:self(),me:true,...S.mine});for(const[id,c]of Object.entries(S.chunks)){const q=S.scores[id];if(!q||!q.parts||c.filter(Boolean).length<q.parts)continue;try{S.takes.push({who:q.who,id,off:q.off,pcm:Sound.unpack(ub(c.join('')))})}catch(e){}}
  S.takes.length?listen():results()}
-function listen(){const S=song;mode='listen';Sound.stop();Sound.wake();S.p0=Sound.now()+.5;Sound.playChoir(S.s,S.takes,S.p0);
- show(el('h2',{textContent:S.takes.length>1?`Listen! ${S.takes.length} voices, one choir`:'Listen! That’s you singing'}),el('p',{textContent:S.takes.map(t=>E[t.who.k]+' '+name(t.who)).join('   ')}),el('button',{className:'soft',style:'width:100%',id:'skip',textContent:'See our score',onclick:()=>results()}))}
+function listen(rate=1){const S=song;mode='listen';S.rate=rate;Sound.stop();Sound.wake();S.p0=Sound.now()+.5;Sound.playChoir(S.s,S.takes,S.p0,rate);
+ show(el('h2',{textContent:rate>1?'Your choir, sung by elves!':rate<1?'Your choir, sung by giants!':S.takes.length>1?`Listen! ${S.takes.length} voices, one choir`:'Listen! That’s you singing'}),el('p',{textContent:S.takes.map(t=>E[t.who.k]+' '+name(t.who)).join('   ')}),el('button',{className:'soft',style:'width:100%',id:'skip',textContent:'See our score',onclick:()=>results()}))}
 function results(){const S=song;Sound.stop();mode='result';houses[S.h].sing=0;const all=Object.values(S.scores),g=all.filter(x=>x.v!=null),avg=g.length?Math.round(g.reduce((a,x)=>a+x.v,0)/g.length):null,done=houses.every(h=>h.awake);
  if(avg!=null)Sound.chime(...[60,64,67,72,76,79,84].slice(0,2+Math.round(avg/20)));
  const rows=all.sort((a,b)=>(b.v??-1)-(a.v??-1)).map(x=>el('div',{className:'score'},el('span',{textContent:E[x.who.k]+' '+(x.me?'You':name(x.who))}),el('i',{},el('b')),el('b',{textContent:x.v==null?'hummed':x.v+'%'})));
  show(el('h2',{textContent:avg==null?'The house loved it!':avg>=80?'Superstar choir!':avg>=50?'What a lovely choir!':avg>=20?'Warming up! Sing out louder':'Psst… come closer to the phone'}),...(avg==null?[]:[el('div',{className:'big',id:'group',textContent:avg+'%'})]),...rows,
  el('button',{className:'go',id:'on',textContent:done&&!party?'Everyone is awake!':'Keep exploring',onclick:()=>{song=null;mode='walk';if(me.at)pos.copy(me.at);show();openPanel='x';if(done&&!party)finale()}}),
- el('div',{className:'row'},el('button',{className:'soft',id:'again',textContent:'Sing again',onclick:()=>callSong(S.h)}),...(S.takes&&S.takes.length?[el('button',{className:'soft',textContent:'Hear it again',onclick:listen})]:[])));
+ el('div',{className:'row'},el('button',{className:'soft',id:'again',textContent:'Sing again',onclick:()=>callSong(S.h)}),...(S.takes&&S.takes.length?[el('button',{className:'soft',textContent:'Hear it again',onclick:()=>listen()})]:[])),...(S.takes&&S.takes.length?[el('div',{className:'row'},el('button',{className:'soft',id:'elves',textContent:'As tiny elves',onclick:()=>listen(1.5)}),el('button',{className:'soft',id:'giants',textContent:'As sleepy giants',onclick:()=>listen(.7)}))]:[]));
  setTimeout(()=>rows.forEach((r,i)=>r.children[1].firstChild.style.width=(all[i].v||0)+'%'),50)}
-function finale(){party=1;hint('Merry Christmas! The whole planet is singing',9000);Sound.stop();const s=SONGS[0];Sound.backing(s,Sound.now()+.4,1.2);houses.forEach(h=>h.sing=1);setTimeout(()=>houses.forEach(h=>h.sing=0),s.len*1000+500)}
+function finale(){party=1;hint('Merry Christmas! The whole planet is singing',9000);Sound.stop();const s=SONGS[0];Sound.backing(s,Sound.now()+.4,1.2);houses.forEach(h=>h.sing=1);setTimeout(()=>houses.forEach(h=>h.sing=0),s.len*1000+500);setTimeout(()=>{if(mode=='walk'&&!fun.busy)card('The whale is ready to fly!','Climb on together and drop presents down the chimneys.',[['Ride the whale',fun.callRide,'fly'],['Later',null]])},4000)}
+// a card at the top that stays until it is answered
+let modal=false;function card(title,text,btns){modal=!!title;openPanel='x';if(!title)return show();show(el('h2',{textContent:title}),el('p',{textContent:text||''}),...btns.map(([t,fn,id],i)=>el('button',{className:i?'soft':'go',style:i?'width:100%':'',id:id||'',textContent:t,onclick:()=>{modal=false;openPanel='x';show();if(fn)fn()}})))}
+function menu(){if(mode!='walk'||fun.busy)return;const all=houses.every(h=>h.awake);card('What shall we play?',all?'':'Wake all five houses and the whale will take you flying.',[['Hide and seek',fun.callHide,'hide'],...(all?[['Whale sleigh ride',fun.callRide,'fly']]:[]),['Close',null]])}$('games').onclick=menu;
+const grow=(m,s,dt)=>m.scale.setScalar(m.scale.x+(s-m.scale.x)*Math.min(1,dt*4));
+const fun=Games({pos,friends,send,hint,name,card,get fwd(){return fwd},get camF(){return camF},get mode(){return mode},set mode(m){mode=m;auto=null;song=null},land(){pos.copy(houses[0].spot).applyAxisAngle(dirs[0],(Math.random()-.5)*1.2).normalize();camF.copy(dirs[0]);flat(camF,pos);fwd.copy(camF)}});
+
 // ---- walking about
 const stick=$('stick'),knob=stick.firstChild,keys={};let sx=0,sy=0;const drag=e=>{const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/46,y=(e.clientY-r.top-r.height/2)/46,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}sx=x;sy=-y;knob.style.transform=`translate(${x*38}px,${y*38}px)`};
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);auto=null;drag(e)};stick.onpointermove=e=>stick.hasPointerCapture(e.pointerId)&&drag(e);stick.onpointerup=stick.onpointercancel=()=>{sx=sy=0;knob.style.transform=''};
@@ -112,33 +118,35 @@ function step(dt){let x=sx+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a
  flat(fwd,pos);if(!l&&!auto&&near>=0){const d=flat(dirs[near].clone(),pos);if(camF.dot(d)<-.98)camF.addScaledVector(d.clone().cross(pos),.1);camF.lerp(d,Math.min(1,dt*2.2));if(!walking)fwd.lerp(d,Math.min(1,dt*3));flat(fwd,pos)}flat(camF,pos)}
 // ---- everything, every frame
 function line(all,i,h){const n=all.length,gap=n>5?.78:1.12,sp=houses[h].spot,to=flat(dirs[h].clone(),sp),right=to.clone().cross(sp);return{p:sp.clone().multiplyScalar(R).addScaledVector(right,(i-(n-1)/2)*gap).normalize(),to,n}}
-let last=0;function loop(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;T+=dt;cd-=dt;hit=Math.max(0,hit-dt);const stage=mode!='walk'&&mode!='lobby';
+let last=0;function loop(ms){const dt=Math.min(.05,(ms-last)/1000||.016);last=ms;T+=dt;cd-=dt;hit=Math.max(0,hit-dt);const stage=['sing','wait','listen','result'].includes(mode);fun.tick(dt,T);
  const raw=Sound.mic?Math.min(1,Math.max(0,Sound.mic.level-.008)*14):0;level+=(raw-level)*Math.min(1,dt*14);
  if(mode=='walk')step(dt);else walking=false;if(jump>0){jump+=jv*dt;jv-=15*dt;if(jump<=0){jump=0;Sound.noise(.07,500,.12)}}
  for(const[id,f]of Object.entries(friends)){if(Date.now()-f.seen>7000){drop(id);continue}f.walk=f.pos.distanceTo(f.tp)>.006;f.pos.lerp(f.tp,Math.min(1,dt*7)).normalize();f.fwd.lerp(f.tf,Math.min(1,dt*7));f.j+=(f.tj-f.j)*Math.min(1,dt*12);f.level+=(f.tv-f.level)*Math.min(1,dt*10);f.hit=Math.max(0,f.hit-dt)}
  if(mode=='sing')doSing(dt);
- const pt=mode=='listen'?Sound.now()-song.p0:0,talk=(id,mine)=>{const t=song.takes.find(t=>mine?t.me:t.id==id);return t?Math.min(1,Sound.loud(t,pt)*2.5):0};
+ const pt=mode=='listen'?(Sound.now()-song.p0)*song.rate:0,talk=(id,mine)=>{const t=song.takes.find(t=>mine?t.me:t.id==id);return t?Math.min(1,Sound.loud(t,pt)*2.5):0};
  if(stage){const S=song,team=[[Net.id,me,null]].concat(Object.entries(friends).filter(([id,f])=>f.sid==S.sid||S.team&&S.team.includes(id)).map(([i,f])=>[i,f.m,f])).sort((a,b)=>a[0]<b[0]?-1:1),out=camF.clone().negate();
   const mid=line(team,(team.length-1)/2,S.h);pos.lerp(mid.p,Math.min(1,dt*5)).normalize();camF.lerp(mid.to,Math.min(1,dt*5));flat(camF,pos);fwd.copy(camF);
-  team.forEach(([id,m,f],i)=>{const l=line(team,i,S.h);m.at=m.at||(f?f.pos:pos).clone();m.at.lerp(l.p,Math.min(1,dt*6)).normalize();W.frame(m,m.at,out);W.animate(m,T+i*.2,{sing:mode!='result',level:mode=='listen'?talk(id,!f):f?f.level:level})});
+  team.forEach(([id,m,f],i)=>{const l=line(team,i,S.h);m.at=m.at||(f?f.pos:pos).clone();m.at.lerp(l.p,Math.min(1,dt*6)).normalize();W.frame(m,m.at,out);grow(m,mode=='listen'?song.rate>1?.62:song.rate<1?1.25:1:1,dt);W.animate(m,T+i*.2,{sing:mode!='result',level:mode=='listen'?talk(id,!f):f?f.level:level})});
   Object.values(friends).forEach(f=>{if(!team.some(t=>t[2]==f)){f.m.at=null;W.frame(f.m,f.pos,f.fwd,f.j);W.animate(f.m,T,f)}});houses[S.h].sing=mode=='listen'?1:0;
   if(mode=='listen'){if(Math.random()<dt*3)W.puff('notes',dirs[S.h].clone().multiplyScalar(R+2.5),dirs[S.h].clone().multiplyScalar(1.5),SONGS[S.h].color,.8,2);if(pt>S.s.len+.8)results()}
- }else{if(me){me.at=null;W.frame(me,pos,fwd,jump);W.animate(me,T,{walk:walking&&!jump,level,air:jump>0,hit})}for(const f of Object.values(friends)){f.m.at=null;W.frame(f.m,f.pos,f.fwd,f.j);W.animate(f.m,T,{walk:f.walk,level:f.level,air:f.j>.1,hit:f.hit})}}
+ }else{const crew=[[Net.id,me,fun.seated()],...Object.entries(friends).map(([i,f])=>[i,f.m,f.w])].filter(x=>x[2]).sort((a,b)=>a[0]<b[0]?-1:1);crew.forEach(([,m],i)=>{m.at=null;grow(m,1,dt);fun.sit(m,i,T)});
+  if(me&&!fun.seated()){me.at=null;grow(me,1,dt);W.frame(me,pos,fwd,jump);W.animate(me,T,{walk:walking&&!jump,level,air:jump>0,hit})}for(const f of Object.values(friends)){if(f.w)continue;f.m.at=null;grow(f.m,1,dt);W.frame(f.m,f.pos,f.fwd,f.j);W.animate(f.m,T,{walk:f.walk,level:f.level,air:f.j>.1,hit:f.hit})}}
  for(let i=balls.length;i--;){const b=balls[i];b.t+=dt;const p=b.p.clone().applyAxisAngle(b.ax,b.t*9/R);b.m.position.copy(p).multiplyScalar(R+1+b.t*2.6-b.t*b.t*4.4);let boom=b.m.position.length()<R;
   const hx=houses.findIndex((h,k)=>p.angleTo(dirs[k])*R<1.9);if(hx>=0){boom=true;houses[hx].shake=.6;Sound.chime(55,51)}
-  if(b.by!=Net.id&&p.angleTo(pos)*R<.6&&mode=='walk'){boom=true;hit=.6;hint('Splat!',900)}for(const[id,f]of Object.entries(friends))if(id!=b.by&&p.angleTo(f.pos)*R<.6){boom=true;f.hit=.6}
+  if(b.by!=Net.id&&p.angleTo(pos)*R<.6&&mode=='walk'){boom=true;hit=.6;hint('Splat!',900)}for(const[id,f]of Object.entries(friends))if(id!=b.by&&p.angleTo(f.pos)*R<.6){boom=true;f.hit=.6;if(b.by==Net.id)fun.tag(id)}for(const e of fun.elves)if(p.angleTo(e.n)*R<.7){boom=true;if(b.by==Net.id)fun.tag(e.id)}
   if(boom){W.burst(b.m.position.clone(),0xffffff,14,2.2);Sound.noise(.15,700,.3);W.scene.remove(b.m);balls.splice(i,1)}}
  if(party){if(Math.random()<dt*2.2)W.burst(pos.clone().multiplyScalar(R+5+Math.random()*3).addScaledVector(camF,5).addScaledVector(camF.clone().cross(pos),(Math.random()-.5)*8),W.COATS[R0(6)],26,4)}
- if(mode=='walk'){if(near<0||pos.angleTo(houses[near].spot)*R>2.3)near=houses.findIndex(h=>pos.angleTo(h.spot)*R<1.6);const k=near<0?'':near+'-'+houses[near].awake+'-'+party;if(k!=openPanel){openPanel=k;if(near<0)show();else{const h=near,s=SONGS[h],nap=!houses[h].awake;show(el('h2',{textContent:nap?`${s.house} House is fast asleep`:`${s.house} House is wide awake`}),el('p',{textContent:s.title}),el('button',{className:'go',id:'sing',textContent:nap?'Sing to wake it up':'Sing together',onclick:()=>callSong(h)}),...(party?[el('button',{className:'soft',style:'width:100%',textContent:'Put the houses back to sleep',onclick:()=>{send({t:'sleep'});sleep()}})]:[]))}}}
- if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';for(const i of['stick','acts'])$(i).classList.toggle('hide',mode!='walk');panel.classList.toggle('top',mode=='walk');if(mode!='walk'&&(sx||sy)){sx=sy=0;knob.style.transform=''}}
+ if(mode=='walk'&&!modal&&!fun.busy){if(near<0||pos.angleTo(houses[near].spot)*R>2.3)near=houses.findIndex(h=>pos.angleTo(h.spot)*R<1.6);const k=near<0?'':near+'-'+houses[near].awake+'-'+party;if(k!=openPanel){openPanel=k;if(near<0)show();else{const h=near,s=SONGS[h],nap=!houses[h].awake;show(el('h2',{textContent:nap?`${s.house} House is fast asleep`:`${s.house} House is wide awake`}),el('p',{textContent:s.title}),el('button',{className:'go',id:'sing',textContent:nap?'Sing to wake it up':'Sing together',onclick:()=>callSong(h)}),...(party?[el('button',{className:'soft',style:'width:100%',textContent:'Put the houses back to sleep',onclick:()=>{send({t:'sleep'});sleep()}})]:[]))}}}
+ if(playing){const n=Object.keys(friends).length;$('who').textContent=!Net.online?'Finding friends…':n?`${n+1} carollers`:'Just you so far';for(const i of['stick','acts'])$(i).classList.toggle('hide',mode!='walk');$('games').classList.toggle('hide',fun.busy);panel.classList.toggle('top',mode=='walk');if(mode!='walk'&&(sx||sy)){sx=sy=0;knob.style.transform=''}}
  // camera
- for(const m of[me,...Object.values(friends).map(f=>f.m)])m.children.forEach(c=>{if(c.isSprite)c.visible=mode=='walk'&&m!=me});
+ for(const m of[me,...Object.values(friends).map(f=>f.m)])m.children.forEach(c=>{if(c.isSprite)c.visible=mode=='walk'&&m!=me&&!fun.secret});
  const base=pos.clone().multiplyScalar(R),n=stage?1+singers().length:1;let w,look;
  if(mode=='lobby'){w=base.clone().addScaledVector(pos,1.9).addScaledVector(camF,-4.6).addScaledVector(camF.clone().cross(pos),Math.sin(T*.4)*.8);look=base.clone().addScaledVector(pos,1.15);fwd.copy(camF).negate()}
+ else if(fun.seated()){({w,look}=fun.camera())}
  else if(stage){w=base.clone().addScaledVector(pos,2.6).addScaledVector(camF,-5.6-Math.max(0,n-2)*1.1).addScaledVector(camF.clone().cross(pos),Math.sin(T*.5)*.7);look=base.clone().addScaledVector(pos,1.7)}
  else{w=base.clone().addScaledVector(pos,5.6).addScaledVector(camF,-8.2);look=base.clone().addScaledVector(pos,.9).addScaledVector(camF,2)}
  if(mode=='walk')houses.forEach((h,i)=>{const d=dirs[i],up=w.dot(d),o=w.clone().addScaledVector(d,-up),r=o.length();if(up>0&&up<R+h.top+.6&&r<3&&r>.01)w.addScaledVector(o,(3-r)/r)});// never film from inside a house
- const e=mode=='lobby'?1:Math.min(1,dt*5);want=want||look.clone();cam.position.lerp(w,e);want.lerp(look,Math.min(1,dt*7));cam.up.lerp(pos,Math.min(1,dt*7)).normalize();cam.lookAt(want);W.tick(dt,T,pos,camF,party);requestAnimationFrame(loop)}
+ const e=mode=='lobby'?1:Math.min(1,dt*5);want=want||look.clone();cam.position.lerp(w,e);if(cam.position.length()<R+1.5)cam.position.setLength(R+1.5);want.lerp(look,Math.min(1,dt*7));cam.up.lerp(pos,Math.min(1,dt*7)).normalize();cam.lookAt(want);W.tick(dt,T,pos,camF,party);requestAnimationFrame(loop)}
 lobby();requestAnimationFrame(loop);
-window.__game={get s(){return{mode,song,friends:Object.keys(friends).length,awake:houses.map(h=>h.awake),online:Net.online,got:song&&song.got.length}},goto:i=>{auto=houses[i].spot.clone()},wakeAll:()=>houses.forEach((h,i)=>i<4&&wake(i))};
+window.__game={fun,at:v=>{pos.copy(v).normalize()},peer:()=>Object.values(friends)[0],get s(){return{mode,song,friends:Object.keys(friends).length,awake:houses.map(h=>h.awake),online:Net.online,got:song&&song.got.length}},goto:i=>{auto=houses[i].spot.clone()},wakeAll:()=>houses.forEach((h,i)=>i<4&&wake(i))};
 })();

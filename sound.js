@@ -8,9 +8,10 @@ function env(g,w,d,v,a=.01){g.gain.setValueAtTime(0,w);g.gain.linearRampToValueA
 function tone(m,w,d,v,type='sine',keep){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz(m);env(g,w,d,v);o.connect(g);g.connect(out);g.connect(wet);o.start(w);o.stop(w+d+.05);if(keep)keep.push(o)}
 const bell=(m,w,d,v,k)=>{tone(m,w,d+.5,v,'sine',k);tone(m+12,w,d*.6+.2,v*.35,'sine',k);tone(m+19,w,.18,v*.15,'sine',k)};
 function noise(d,f,v){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length)**2;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;g.gain.value=v;s.connect(q).connect(g).connect(out);s.start()}
-function backing(s,t0,vol=1){const k=live;
- s.notes.forEach(n=>bell(n.m+12,t0+n.at,n.d,.13*vol,k));
- s.chordList.forEach(c=>{for(let b=0;b<c.beats;b++){const w=t0+c.at+b*s.spb;if(b%(s.pickup?3:4)==0)tone(36+c.tones[0]+(c.tones[0]<5?12:0),w,s.spb*1.8,.2*vol,'triangle',k);else c.tones.forEach(t=>tone(60+t,w,s.spb*.8,.045*vol,'triangle',k))}})}
+// rate above 1 is faster and higher (elves), below 1 slower and deeper (giants)
+function backing(s,t0,vol=1,rate=1){const k=live,up=12*Math.log2(rate),B=s.spb/rate;
+ s.notes.forEach(n=>bell(n.m+12+up,t0+n.at/rate,n.d/rate,.13*vol,k));
+ s.chordList.forEach(c=>{for(let b=0;b<c.beats;b++){const w=t0+c.at/rate+b*B;if(b%(s.pickup?3:4)==0)tone(36+up+c.tones[0]+(c.tones[0]<5?12:0),w,B*1.8,.2*vol,'triangle',k);else c.tones.forEach(t=>tone(60+up+t,w,B*.8,.045*vol,'triangle',k))}})}
 function countIn(s,t0){const c=s.chordList[0];for(let i=4;i>0;i--){const w=t0-i*.75;c.tones.forEach(t=>tone(60+t,w,.6,.07,'triangle',live));bell(84,w,.1,.09,live)}bell(s.notes[0].m+12,t0-3.75,1.2,.12,live)}
 function stop(){for(const l of[live,choirNodes])for(const n of l)try{n.stop()}catch(e){}live=[];choirNodes=[]}
 async function openMic(){if(!navigator.mediaDevices)throw Error('none');try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
@@ -46,9 +47,9 @@ function pack(f){let pk=.02;for(const v of f)pk=Math.max(pk,Math.abs(v));const g
  for(let k=0;k<o.length*2;k++){let d=f[k]*g-s.v,n=0,q=ST[s.i];if(d<0){n=8;d=-d}if(d>=q){n|=4;d-=q}if(d>=q>>1){n|=2;d-=q>>1}if(d>=q>>2)n|=1;step(s,n);o[k>>1]|=k&1?n<<4:n}return o}
 function unpack(u){const f=new Float32Array(u.length*2),s={v:0,i:0};for(let k=0;k<f.length;k++){step(s,k&1?u[k>>1]>>4:u[k>>1]&15);f[k]=s.v/32768}return f}
 // takes: [{off,pcm}] lined up on one song clock, spread left to right.
-function playChoir(s,takes,t0){backing(s,t0,.55);takes.forEach((t,i)=>{let r=0;for(const v of t.pcm)r+=v*v;r=Math.sqrt(r/t.pcm.length)||1;const b=ac.createBuffer(1,t.pcm.length,RATE);b.copyToChannel(t.pcm,0);
- const n=ac.createBufferSource(),g=ac.createGain(),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=140;n.buffer=b;g.gain.value=Math.min(8,.16/r)/Math.sqrt(takes.length);n.connect(hp).connect(g);let end=g;
- if(ac.createStereoPanner){end=ac.createStereoPanner();end.pan.value=takes.length>1?(i/(takes.length-1)-.5)*1.2:0;g.connect(end)}end.connect(out);end.connect(wet);const w=t0+t.off;n.start(Math.max(0,w),Math.max(0,-w));choirNodes.push(n)})}
+function playChoir(s,takes,t0,rate=1){backing(s,t0,.55,rate);takes.forEach((t,i)=>{let r=0;for(const v of t.pcm)r+=v*v;r=Math.sqrt(r/t.pcm.length)||1;const b=ac.createBuffer(1,t.pcm.length,RATE);b.copyToChannel(t.pcm,0);
+ const n=ac.createBufferSource(),g=ac.createGain(),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=140*Math.min(1,rate);n.buffer=b;n.playbackRate.value=rate;g.gain.value=Math.min(8,.16/r)/Math.sqrt(takes.length);n.connect(hp).connect(g);let end=g;
+ if(ac.createStereoPanner){end=ac.createStereoPanner();end.pan.value=takes.length>1?(i/(takes.length-1)-.5)*1.2:0;g.connect(end)}end.connect(out);end.connect(wet);const w=t0+t.off/rate;n.start(Math.max(0,w),Math.max(0,(ac.currentTime-w)*rate));choirNodes.push(n)})}
 const loud=(t,at)=>{const i=Math.floor((at-t.off)*RATE);let m=0;for(let k=0;k<300;k+=10)m=Math.max(m,Math.abs(t.pcm[i+k]||0));return m};
 return{init,openMic,backing,countIn,stop,record,finishRec,pitch,judge,liveScore,lineScore,wrap,pack,unpack,playChoir,loud,noise,
  chime:(...m)=>ac&&m.forEach((x,i)=>bell(x,ac.currentTime+i*.09,.3,.1)),now:()=>ac?ac.currentTime:0,wake:()=>ac&&ac.state!='running'&&ac.resume(),get mic(){return mic}}})();
