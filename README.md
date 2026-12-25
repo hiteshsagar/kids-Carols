@@ -10,6 +10,7 @@ Play: https://hiteshsagar.github.io/kids-Carols/
 - `park.js` Frosty Park: slides, trampolines, cheese climb, snow blocks, X and O, fireworks
 - `more.js` sled race, ice hockey, giant snowman, treasure hunt
 - `fest.js` statues, piñata, sky lanterns
+- `party.js` Party Cup, melting floor, cheese dash, wardrobe, pets, emotes
 - `games.js` hide and seek, snowball fight, whale sleigh ride
 - `game.js` walking, snowballs, singing rounds, screens
 

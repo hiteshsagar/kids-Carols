@@ -1,14 +1,14 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Carol Planet</title>
 <meta name="description" content="Five sleepy houses on a tiny planet. Wake them up by singing carols with your friends."><meta property="og:title" content="Come sing with me on Carol Planet"><meta property="og:description" content="Five sleepy houses. Only a carol can wake them.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css?v=24"></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"><link rel="stylesheet" href="style.css?v=27"></head><body>
 <canvas id="world"></canvas>
 <div id="hud" class="hide"><button class="chip" id="who" aria-label="Open the star board"></button><button class="chip" id="invite">Invite friends</button></div>
 <div id="houses" class="hide" aria-label="Houses awake"></div>
 <div id="hint"></div>
 <div id="stick" class="hide"><i></i></div>
 <div id="toast"></div><div id="status" class="chip hide"></div><button id="spot" class="hide"></button><div id="acts" class="hide"><button id="games" aria-label="Games"><svg viewBox="0 0 24 24" width="34"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" fill="#ffd25e"/></svg></button><button id="snowball" aria-label="Throw a snowball"><svg viewBox="0 0 24 24" width="34"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M8 15a6 6 0 0 0 8 0" stroke="#b9c6ee" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button><button id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" width="34"><path d="M12 19V6M6 11l6-6 6 6" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-<div id="panel"></div>
+<button id="emote" class="hide" aria-label="Emotes">😄</button><div id="tray" class="hide"></div><div id="banner"></div><div id="panel"></div>
 <script>addEventListener('error',e=>{if(!e.message)return;const p=document.getElementById('panel');p.className='';p.textContent='Something went wrong: '+e.message+' ('+(e.filename||'').split('/').pop()+' '+e.lineno+')'})</script>
 <script src="vendor/three.min.js"></script><script src="vendor/mqtt.min.js"></script><script src="vendor/peerjs.min.js"></script>
-<script src="songs.js?v=24"></script><script src="sound.js?v=24"></script><script src="net.js?v=24"></script><script src="world.js?v=24"></script><script src="park.js?v=24"></script><script src="more.js?v=24"></script><script src="fest.js?v=24"></script><script src="games.js?v=24"></script><script src="game.js?v=24"></script>
+<script src="songs.js?v=27"></script><script src="sound.js?v=27"></script><script src="net.js?v=27"></script><script src="world.js?v=27"></script><script src="park.js?v=27"></script><script src="more.js?v=27"></script><script src="fest.js?v=27"></script><script src="games.js?v=27"></script><script src="party.js?v=27"></script><script src="game.js?v=27"></script>
 </body></html>
